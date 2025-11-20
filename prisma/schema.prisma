@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocumentCategory {
+  BANK_STATEMENT
+  PAYSLIP
+  EMPLOYMENT_LETTER
+  TAX_DOCUMENT
+  SCHOOL_CERTIFICATE
+  IDENTITY_DOCUMENT
+  UTILITY_BILL
+  BUSINESS_REGISTRATION
+  REFERENCE_LETTER
+  RECEIPT
+  OTHER
+}
+
+model User {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  name      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  documents Document[]
+  packs     Pack[]
+}
+
+model Document {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id])
+  title            String
+  description      String?
+  category         DocumentCategory
+  originalFilename String
+  storagePath      String
+  mimeType         String
+  sizeBytes        Int
+  issuedDate       DateTime?
+  validUntil       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  packLinks        PackDocument[]
+}
+
+model Pack {
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  name           String
+  purpose        String?
+  templateKey    String?
+  readinessScore Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  requirements   PackRequirement[]
+  documents      PackDocument[]
+}
+
+model PackRequirement {
+  id            String           @id @default(cuid())
+  packId        String
+  pack          Pack             @relation(fields: [packId], references: [id])
+  label         String
+  description   String?
+  category      DocumentCategory
+  requiredCount Int              @default(1)
+  isOptional    Boolean          @default(false)
+  position      Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  linkedDocuments PackDocument[]
+}
+
+model PackDocument {
+  id            String          @id @default(cuid())
+  packId        String
+  pack          Pack            @relation(fields: [packId], references: [id])
+  requirementId String?
+  requirement   PackRequirement? @relation(fields: [requirementId], references: [id])
+  documentId    String
+  document      Document        @relation(fields: [documentId], references: [id])
+  createdAt     DateTime        @default(now())
+
+  @@unique([packId, documentId, requirementId])
+}
+
