@@ -28,8 +28,11 @@ model User {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  documents Document[]
-  packs     Pack[]
+  documents      Document[]
+  packs          Pack[]
+  notifications  NotificationLog[]
+  auditLogs      AuditLog[]
+  userTemplates  UserTemplate[]
 }
 
 model Document {
@@ -43,12 +46,16 @@ model Document {
   storagePath      String
   mimeType         String
   sizeBytes        Int
+  issuer           String?
+  extractedText    String?
   issuedDate       DateTime?
   validUntil       DateTime?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
   packLinks        PackDocument[]
+  versions         DocumentVersion[]
+  comments         Comment[]
 }
 
 model Pack {
@@ -59,11 +66,19 @@ model Pack {
   purpose        String?
   templateKey    String?
   readinessScore Int               @default(0)
+  status         PackStatus        @default(DRAFT)
+  targetSubmissionDate DateTime?
+  submissionReminderDays Int?
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  rejectedAt     DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
   requirements   PackRequirement[]
   documents      PackDocument[]
+  shares         PackShare[]
+  comments       Comment[]
 }
 
 model PackRequirement {
@@ -75,11 +90,14 @@ model PackRequirement {
   category      DocumentCategory
   requiredCount Int              @default(1)
   isOptional    Boolean          @default(false)
+  priority      Int              @default(0)
+  maxAgeDays    Int?
   position      Int              @default(0)
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
   linkedDocuments PackDocument[]
+  comments        Comment[]
 }
 
 model PackDocument {
@@ -95,3 +113,140 @@ model PackDocument {
   @@unique([packId, documentId, requirementId])
 }
 
+model DocumentVersion {
+  id               String   @id @default(cuid())
+  documentId       String
+  document         Document @relation(fields: [documentId], references: [id])
+  storagePath      String
+  mimeType         String
+  sizeBytes        Int
+  issuer           String?
+  extractedText    String?
+  issuedDate       DateTime?
+  validUntil       DateTime?
+  createdAt        DateTime @default(now())
+}
+
+enum PackStatus {
+  DRAFT
+  READY_TO_SUBMIT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model UserTemplate {
+  id          String                   @id @default(cuid())
+  userId      String
+  user        User                     @relation(fields: [userId], references: [id])
+  name        String
+  description String?
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  requirements UserTemplateRequirement[]
+}
+
+model UserTemplateRequirement {
+  id            String          @id @default(cuid())
+  templateId    String
+  template      UserTemplate    @relation(fields: [templateId], references: [id])
+  label         String
+  description   String?
+  category      DocumentCategory
+  requiredCount Int             @default(1)
+  isOptional    Boolean         @default(false)
+  position      Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+enum PackShareRole {
+  VIEWER
+  CONTRIBUTOR
+}
+
+enum ShareActivityType {
+  VIEW
+  DOWNLOAD
+  COMMENT
+}
+
+model PackShare {
+  id            String         @id @default(cuid())
+  packId        String
+  pack          Pack           @relation(fields: [packId], references: [id])
+  email         String
+  role          PackShareRole
+  token         String         @unique
+  expiresAt     DateTime?
+  maxDownloads  Int?
+  downloadCount Int            @default(0)
+  revokedAt     DateTime?
+  createdAt     DateTime       @default(now())
+
+  activities    ShareActivity[]
+  comments      Comment[]
+}
+
+model ShareActivity {
+  id        String            @id @default(cuid())
+  shareId   String
+  share     PackShare         @relation(fields: [shareId], references: [id])
+  type      ShareActivityType
+  context   String?
+  createdAt DateTime          @default(now())
+}
+
+model Comment {
+  id            String           @id @default(cuid())
+  packId        String
+  pack          Pack             @relation(fields: [packId], references: [id])
+  requirementId String?
+  requirement   PackRequirement? @relation(fields: [requirementId], references: [id])
+  documentId    String?
+  document      Document?        @relation(fields: [documentId], references: [id])
+  shareId       String?
+  share         PackShare?       @relation(fields: [shareId], references: [id])
+  authorEmail   String?
+  authorName    String?
+  content       String
+  createdAt     DateTime         @default(now())
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+  PUSH
+}
+
+enum NotificationType {
+  PACK_SUBMISSION
+  DOCUMENT_EXPIRY
+  WEEKLY_DIGEST
+}
+
+model NotificationLog {
+  id          String             @id @default(cuid())
+  userId      String
+  user        User               @relation(fields: [userId], references: [id])
+  type        NotificationType
+  packId      String?
+  documentId  String?
+  channel     NotificationChannel
+  message     String
+  dueAt       DateTime
+  sentAt      DateTime?
+  createdAt   DateTime           @default(now())
+}
+
+model AuditLog {
+  id          String             @id @default(cuid())
+  userId      String?
+  user        User?              @relation(fields: [userId], references: [id])
+  event       String
+  packId      String?
+  documentId  String?
+  shareId     String?
+  createdAt   DateTime           @default(now())
+}
