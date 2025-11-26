@@ -15,6 +15,13 @@ export async function getCurrentUser() {
       where: { id: userId },
     });
 
+    if (!user) {
+      // Stale cookies from a previous database session (e.g. after switching to Neon).
+      cookieStore.delete("session");
+      cookieStore.delete("userId");
+      return null;
+    }
+
     return user;
   } catch (error) {
     console.error("Get current user error:", error);
